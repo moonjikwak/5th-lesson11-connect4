@@ -541,9 +541,10 @@ function answerQ(correct,btn,box,q,chosen){
     speak('Correct! Great job!');
     setTimeout(()=>{
       document.getElementById('qcard').classList.remove('show');
-      placeDisc(pendingCol);
+      const col=pendingCol;
       pendingCol=-1;
       locked=false;
+      placeDisc(col);
     },1300);
   } else {
     btn.classList.add('wrong');
@@ -557,7 +558,7 @@ function answerQ(correct,btn,box,q,chosen){
       document.getElementById('qcard').classList.remove('show');
       pendingCol=-1;
       locked=false;
-      cur=1-cur; // turn passes
+      cur=1-cur;
       updateUI();
     },2200);
   }

@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Connect 4 – What's in the Room?</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --blue:#1565c0;
+  --blue-dark:#0d3b8e;
+  --blue-light:#1976d2;
+  --red:#e53935;
+  --red-light:#ff6659;
+  --yellow:#fdd835;
+  --yellow-light:#ffee58;
+  --bg:#0f1b35;
+  --surface:rgba(255,255,255,.06);
+  --radius:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+body{
+  font-family:'Noto Sans KR',sans-serif;
+  background:var(--bg);
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  overflow-x:hidden;
+}
+
+/* ── Background gradient ── */
+body::before{
+  content:'';position:fixed;inset:0;
+  background:radial-gradient(ellipse at 20% 20%, #1a3a6e 0%, transparent 60%),
+             radial-gradient(ellipse at 80% 80%, #1a0a3e 0%, transparent 60%);
+  z-index:0;pointer-events:none;
+}
+
+.app{position:relative;z-index:1;width:100%;max-width:780px;padding:14px 10px 40px;display:flex;flex-direction:column;align-items:center;gap:14px;}
+
+/* ── Header ── */
+.header{text-align:center;}
+.header h1{
+  font-family:'Nunito',sans-serif;font-size:2rem;font-weight:900;
+  color:white;letter-spacing:-0.5px;margin-bottom:2px;
+}
+.header h1 span{color:var(--yellow);}
+.header p{font-size:.82rem;color:rgba(255,255,255,.5);}
+
+/* ── Players ── */
+.players{display:flex;align-items:center;gap:0;width:100%;max-width:600px;}
+.player-card{
+  flex:1;background:var(--surface);backdrop-filter:blur(8px);
+  border:2px solid transparent;border-radius:var(--radius);
+  padding:12px 16px;text-align:center;transition:all .3s;
+}
+.player-card.active{background:rgba(255,255,255,.12);}
+.player-card.p1 .disc-sm{background:radial-gradient(circle at 35% 32%,var(--red-light),var(--red));}
+.player-card.p2 .disc-sm{background:radial-gradient(circle at 35% 32%,var(--yellow-light),var(--yellow));}
+.player-card.p1.active{border-color:var(--red);}
+.player-card.p2.active{border-color:var(--yellow);}
+.disc-sm{width:28px;height:28px;border-radius:50%;margin:0 auto 5px;box-shadow:inset 0 -3px 6px rgba(0,0,0,.35);}
+.player-name{font-family:'Nunito',sans-serif;font-weight:800;font-size:1rem;color:white;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.player-score{font-family:'Nunito',sans-serif;font-size:1.8rem;font-weight:900;color:white;line-height:1;}
+.player-label{font-size:.68rem;color:rgba(255,255,255,.45);}
+
+.vs{padding:0 12px;font-family:'Nunito',sans-serif;font-weight:900;font-size:1.3rem;color:rgba(255,255,255,.25);flex-shrink:0;}
+
+/* ── Turn badge ── */
+.turn-badge{
+  display:flex;align-items:center;gap:8px;
+  background:rgba(255,255,255,.08);border:1.5px solid rgba(255,255,255,.12);
+  border-radius:40px;padding:7px 18px;font-size:.88rem;color:rgba(255,255,255,.75);
+  transition:all .3s;
+}
+.turn-disc{width:18px;height:18px;border-radius:50%;flex-shrink:0;transition:all .3s;}
+.turn-badge.p1-turn .turn-disc{background:radial-gradient(circle at 35%32%,var(--red-light),var(--red));}
+.turn-badge.p2-turn .turn-disc{background:radial-gradient(circle at 35%32%,var(--yellow-light),var(--yellow));}
+.turn-name{font-family:'Nunito',sans-serif;font-weight:800;color:white;}
+
+/* ── Question Card ── */
+.qcard-wrap{width:100%;max-width:620px;perspective:1000px;}
+.qcard{
+  background:white;border-radius:20px;padding:18px 20px;
+  box-shadow:0 8px 40px rgba(0,0,0,.4);
+  display:none;animation:slideDown .3s cubic-bezier(.34,1.56,.64,1);
+}
+.qcard.show{display:block;}
+@keyframes slideDown{from{opacity:0;transform:translateY(-20px) scale(.96)}to{opacity:1;transform:none}}
+.qlabel{
+  display:inline-flex;align-items:center;gap:5px;
+  background:#e3f2fd;border-radius:20px;padding:3px 12px;
+  font-size:.72rem;font-weight:700;color:#1565c0;margin-bottom:10px;
+}
+.qtext{font-family:'Nunito',sans-serif;font-size:1.2rem;font-weight:800;color:#1a237e;margin-bottom:14px;line-height:1.5;white-space:pre-line;}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.cbtn{
+  padding:11px 10px;border-radius:12px;
+  border:2.5px solid #e3f2fd;background:#f8fbff;
+  font-family:'Nunito','Noto Sans KR',sans-serif;font-size:.95rem;font-weight:700;
+  color:#1565c0;cursor:pointer;transition:all .15s;line-height:1.4;
+}
+.cbtn:hover:not(:disabled){background:#e3f2fd;border-color:#90caf9;transform:scale(1.03);}
+.cbtn.correct{background:#e8f5e9!important;border-color:#4caf50!important;color:#1b5e20!important;}
+.cbtn.wrong{background:#ffebee!important;border-color:#ef5350!important;color:#b71c1c!important;}
+.cbtn:disabled{cursor:default;}
+.qfb{margin-top:10px;padding:9px 14px;border-radius:11px;font-size:.88rem;text-align:center;display:none;font-weight:700;}
+.qfb.show{display:block;}
+.qfb.ok{background:#e8f5e9;color:#1b5e20;}
+.qfb.bad{background:#ffebee;color:#b71c1c;}
+
+/* ── Board ── */
+.board-outer{
+  background:linear-gradient(180deg,var(--blue-light),var(--blue-dark));
+  border-radius:20px;padding:12px;
+  box-shadow:0 12px 48px rgba(0,0,0,.5), inset 0 2px 0 rgba(255,255,255,.15);
+}
+.col-arrows{display:grid;gap:7px;margin-bottom:6px;}
+.arrow-btn{
+  height:34px;border-radius:9px;border:none;
+  background:rgba(255,255,255,.12);color:white;font-size:1.1rem;
+  cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;
+}
+.arrow-btn:hover:not(:disabled){background:rgba(255,255,255,.28);transform:translateY(-2px);}
+.arrow-btn:active:not(:disabled){transform:translateY(0);}
+.arrow-btn:disabled{opacity:.2;cursor:default;}
+.board-grid{display:grid;gap:7px;}
+.cell{
+  width:62px;height:62px;border-radius:50%;
+  background:rgba(0,0,30,.55);
+  box-shadow:inset 0 4px 10px rgba(0,0,0,.5);
+  transition:background .15s;position:relative;
+}
+.cell.red{
+  background:radial-gradient(circle at 35% 30%,var(--red-light) 0%,var(--red) 55%,#b71c1c 100%);
+  box-shadow:inset 0 -4px 8px rgba(0,0,0,.3), 0 2px 12px rgba(229,57,53,.6);
+}
+.cell.yellow{
+  background:radial-gradient(circle at 35% 30%,var(--yellow-light) 0%,var(--yellow) 55%,#f57f17 100%);
+  box-shadow:inset 0 -4px 8px rgba(0,0,0,.3), 0 2px 12px rgba(253,216,53,.6);
+}
+.cell.win{animation:winBlink .45s ease infinite alternate;}
+@keyframes winBlink{from{filter:brightness(1.1)}to{filter:brightness(1.7) drop-shadow(0 0 10px white)}}
+.cell.drop{animation:dropAnim .32s cubic-bezier(.4,0,.6,1);}
+@keyframes dropAnim{from{transform:translateY(-280px);opacity:.5}to{transform:none;opacity:1}}
+
+/* ── Bottom controls ── */
+.controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
+.ctrl-btn{
+  padding:9px 18px;border-radius:28px;border:none;
+  font-family:'Nunito',sans-serif;font-weight:800;font-size:.85rem;
+  cursor:pointer;transition:all .2s;
+}
+.ctrl-btn.secondary{background:rgba(255,255,255,.1);color:rgba(255,255,255,.75);}
+.ctrl-btn.secondary:hover{background:rgba(255,255,255,.18);}
+.ctrl-btn.primary{background:linear-gradient(135deg,#42a5f5,#1565c0);color:white;box-shadow:0 3px 12px rgba(21,101,192,.4);}
+.ctrl-btn.primary:hover{transform:translateY(-1px);box-shadow:0 5px 16px rgba(21,101,192,.5);}
+
+/* ── Result overlay ── */
+.result-overlay{
+  position:fixed;inset:0;z-index:100;
+  background:rgba(0,0,0,.7);backdrop-filter:blur(6px);
+  display:flex;align-items:center;justify-content:center;
+  opacity:0;pointer-events:none;transition:opacity .3s;
+}
+.result-overlay.show{opacity:1;pointer-events:all;}
+.result-box{
+  background:white;border-radius:24px;padding:30px 36px;text-align:center;
+  max-width:360px;width:90%;
+  box-shadow:0 20px 60px rgba(0,0,0,.5);
+  transform:scale(.8);transition:transform .3s cubic-bezier(.34,1.56,.64,1);
+}
+.result-overlay.show .result-box{transform:scale(1);}
+.result-emoji{font-size:4rem;margin-bottom:8px;}
+.result-title{font-family:'Nunito',sans-serif;font-weight:900;font-size:1.8rem;color:#1a237e;margin-bottom:6px;}
+.result-sub{color:#546e7a;font-size:.9rem;margin-bottom:20px;}
+.result-score{font-family:'Nunito',sans-serif;font-size:1.3rem;font-weight:900;color:#1565c0;margin-bottom:20px;}
+.result-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;}
+.rbtn{padding:11px 22px;border-radius:28px;border:none;font-family:'Nunito',sans-serif;font-weight:800;font-size:.9rem;cursor:pointer;transition:all .2s;}
+.rbtn.primary{background:linear-gradient(135deg,#42a5f5,#1565c0);color:white;}
+.rbtn.secondary{background:#f5f5f5;color:#546e7a;}
+.rbtn:hover{transform:translateY(-2px);}
+
+/* ── Setup ── */
+.setup-box{
+  background:rgba(255,255,255,.07);backdrop-filter:blur(10px);
+  border:1.5px solid rgba(255,255,255,.12);border-radius:24px;
+  padding:24px;width:100%;max-width:460px;text-align:center;
+}
+.setup-box h2{font-family:'Nunito',sans-serif;font-weight:900;font-size:1.5rem;color:white;margin-bottom:4px;}
+.setup-box p{font-size:.8rem;color:rgba(255,255,255,.5);margin-bottom:20px;}
+.name-row{display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;justify-content:center;}
+.name-field{flex:1;min-width:140px;}
+.name-field label{display:block;font-size:.75rem;font-weight:700;margin-bottom:5px;}
+.name-field.p1 label{color:var(--red-light);}
+.name-field.p2 label{color:var(--yellow);}
+.name-field input{
+  width:100%;background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.18);
+  border-radius:10px;padding:9px 12px;color:white;font-family:inherit;font-size:.95rem;
+  text-align:center;outline:none;transition:border .2s;
+}
+.name-field input:focus{border-color:rgba(255,255,255,.45);}
+.name-field input::placeholder{color:rgba(255,255,255,.3);}
+.info-pills{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-bottom:20px;}
+.pill{background:rgba(255,255,255,.08);border-radius:20px;padding:4px 12px;font-size:.75rem;color:rgba(255,255,255,.6);}
+.start-btn{
+  width:100%;padding:13px;border-radius:28px;border:none;
+  background:linear-gradient(135deg,#fdd835,#f9a825);
+  font-family:'Nunito',sans-serif;font-weight:900;font-size:1.05rem;color:#1a237e;
+  cursor:pointer;transition:all .2s;box-shadow:0 4px 16px rgba(249,168,37,.4);
+}
+.start-btn:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(249,168,37,.5);}
+
+/* Score popup */
+.score-pop{
+  position:fixed;font-family:'Nunito',sans-serif;font-size:1.3rem;font-weight:900;
+  color:#fdd835;pointer-events:none;z-index:200;
+  animation:scorePop .9s forwards;
+}
+@keyframes scorePop{0%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(-55px) scale(1.4)}}
+
+@media(max-width:500px){
+  .cell{width:46px;height:46px;}
+  .arrow-btn{height:28px;font-size:.9rem;}
+  .header h1{font-size:1.5rem;}
+  .choices{grid-template-columns:1fr;}
+  .player-score{font-size:1.4rem;}
+}
+</style>
+</head>
+<body>
+
+<!-- Setup screen -->
+<div class="app" id="screen-setup">
+  <div class="header">
+    <h1>🏠 Connect <span>4</span> Quiz</h1>
+    <p>What's in the Room? — 5학년 11과</p>
+  </div>
+  <div class="setup-box">
+    <h2>🎮 플레이어 설정</h2>
+    <p>이름을 입력하고 게임을 시작하세요!</p>
+    <div class="name-row">
+      <div class="name-field p1">
+        <label>🔴 Player 1 (Red)</label>
+        <input type="text" id="p1name" placeholder="이름 입력" maxlength="8" value="">
+      </div>
+      <div class="name-field p2">
+        <label>🟡 Player 2 (Yellow)</label>
+        <input type="text" id="p2name" placeholder="이름 입력" maxlength="8" value="">
+      </div>
+    </div>
+    <div class="info-pills">
+      <div class="pill">🎯 7열 × 6행</div>
+      <div class="pill">❓ 퀴즈 맞히면 돌 놓기</div>
+      <div class="pill">⬇ 4개 연속 → 승리!</div>
+      <div class="pill">🔊 음성 지원</div>
+    </div>
+    <button class="start-btn" onclick="startGame()">게임 시작! 🚀</button>
+  </div>
+</div>
+
+<!-- Game screen -->
+<div class="app" id="screen-game" style="display:none">
+  <div class="header">
+    <h1>🏠 Connect <span>4</span> Quiz</h1>
+  </div>
+
+  <!-- Players -->
+  <div class="players" style="max-width:580px;width:100%;">
+    <div class="player-card p1 active" id="card-p1">
+      <div class="disc-sm"></div>
+      <div class="player-name" id="disp-p1">Player 1</div>
+      <div class="player-score" id="score-p1">0</div>
+      <div class="player-label">wins</div>
+    </div>
+    <div class="vs">VS</div>
+    <div class="player-card p2" id="card-p2">
+      <div class="disc-sm"></div>
+      <div class="player-name" id="disp-p2">Player 2</div>
+      <div class="player-score" id="score-p2">0</div>
+      <div class="player-label">wins</div>
+    </div>
+  </div>
+
+  <!-- Turn badge -->
+  <div class="turn-badge p1-turn" id="turn-badge">
+    <div class="turn-disc"></div>
+    <span class="turn-name" id="turn-name">Player 1</span>
+    <span style="color:rgba(255,255,255,.5);font-size:.82rem;">의 차례</span>
+  </div>
+
+  <!-- Question -->
+  <div class="qcard-wrap">
+    <div class="qcard" id="qcard">
+      <div class="qlabel">❓ 퀴즈를 맞춰야 돌을 놓을 수 있어요!</div>
+      <div class="qtext" id="qtext"></div>
+      <div class="choices" id="qchoices"></div>
+      <div class="qfb" id="qfb"></div>
+    </div>
+  </div>
+
+  <!-- Board -->
+  <div class="board-outer">
+    <div class="col-arrows" id="col-arrows"></div>
+    <div class="board-grid" id="board-grid"></div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="ctrl-btn secondary" onclick="undoMove()">↩ Undo</button>
+    <button class="ctrl-btn primary" onclick="newBoard()">🔄 New Game</button>
+    <button class="ctrl-btn secondary" onclick="resetAll()">🏠 처음으로</button>
+  </div>
+</div>
+
+<!-- Result overlay -->
+<div class="result-overlay" id="result-overlay">
+  <div class="result-box">
+    <div class="result-emoji" id="res-emoji">🏆</div>
+    <div class="result-title" id="res-title">Player 1 Wins!</div>
+    <div class="result-sub" id="res-sub">Connect 4 달성!</div>
+    <div class="result-score" id="res-score"></div>
+    <div class="result-btns">
+      <button class="rbtn primary" onclick="newBoard();closeResult()">🔄 다시 하기</button>
+      <button class="rbtn secondary" onclick="resetAll()">🏠 처음으로</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════
+//  QUESTIONS — 5학년 11과
+// ═══════════════════════════════════════
+const QUESTIONS = [
+  {q:"🛏️ What's in the bedroom?",
+   choices:["There is a bed.","There is a pot.","There are two hairdryers.","There is a garden."], ans:0,
+   ko:"침실에는 침대가 있어요!"},
+  {q:"🛁 What's in the bathroom?",
+   choices:["There is a clock.","There is a hairdryer.","There is a pot.","There are paintings."], ans:1,
+   ko:"욕실에는 헤어드라이어가 있어요!"},
+  {q:"🍳 What's in the kitchen?",
+   choices:["There is a bed.","There is a toothbrush.","There are two big pots.","There is a TV."], ans:2,
+   ko:"부엌에는 큰 솥이 두 개 있어요!"},
+  {q:"🛋️ What's in the living room?",
+   choices:["There is a hairdryer.","There is a picture of my family.","There is a toothbrush.","There are two pots."], ans:1,
+   ko:"거실에는 가족 사진이 있어요!"},
+  {q:"🌸 What's in the garden?",
+   choices:["There is a hairdryer.","There is a bed.","There are traditional Korean shoes.","There are two clocks."], ans:2,
+   ko:"정원에는 전통 신발(고무신)이 있어요!"},
+  {q:"문법 고르기!\n'침대 하나' → 맞는 문장은?",
+   choices:["There are a bed.","There is a bed.","There is beds.","There are bed."], ans:1,
+   ko:"하나일 땐 There IS a bed."},
+  {q:"문법 고르기!\n'의자 두 개' → 맞는 문장은?",
+   choices:["There is two chairs.","There is a chair.","There are two chairs.","There are chair."], ans:2,
+   ko:"둘 이상은 There ARE two chairs."},
+  {q:"문법 고르기!\n'시계 많음' → 맞는 문장은?",
+   choices:["There is many clock.","There are many clocks.","There is many clocks.","There are a clock."], ans:1,
+   ko:"복수는 There ARE many clocks."},
+  {q:"문법 고르기!\n'냄비 하나' → 맞는 문장은?",
+   choices:["There are a pot.","There is pots.","There is a pot.","There are pot."], ans:2,
+   ko:"하나일 땐 There IS a pot."},
+  {q:"문법 고르기!\n'칫솔 두 개' → 맞는 문장은?",
+   choices:["There is two toothbrushes.","There are two toothbrush.","There are two toothbrushes.","There is a toothbrush."], ans:2,
+   ko:"복수는 There ARE two toothbrushes."},
+  {q:"🏠 'bedroom'의 뜻은?",
+   choices:["부엌","거실","침실","욕실"], ans:2, ko:"bedroom = 침실"},
+  {q:"🏠 'bathroom'의 뜻은?",
+   choices:["침실","욕실","거실","부엌"], ans:1, ko:"bathroom = 욕실"},
+  {q:"🏠 'kitchen'의 뜻은?",
+   choices:["정원","침실","욕실","부엌"], ans:3, ko:"kitchen = 부엌"},
+  {q:"🏠 'living room'의 뜻은?",
+   choices:["침실","욕실","거실","정원"], ans:2, ko:"living room = 거실"},
+  {q:"💈 'hairdryer'의 뜻은?",
+   choices:["침대","헤어드라이어","시계","그림"], ans:1, ko:"hairdryer = 헤어드라이어"},
+  {q:"🪥 'toothbrush'의 뜻은?",
+   choices:["치약","칫솔","비누","수건"], ans:1, ko:"toothbrush = 칫솔"},
+  {q:"🖼️ 'painting'의 뜻은?",
+   choices:["창문","시계","그림 작품","침대"], ans:2, ko:"painting = 그림(작품)"},
+  {q:"🌿 'garden'의 뜻은?",
+   choices:["정원","부엌","복도","차고"], ans:0, ko:"garden = 정원"},
+  {q:"빈칸 채우기!\nA: What's in the bedroom?\nB: _____ a big bed.",
+   choices:["There are","There is","This is","That is"], ans:1,
+   ko:"하나이므로 There IS a big bed."},
+  {q:"빈칸 채우기!\nA: What's in the kitchen?\nB: There _____ two chairs.",
+   choices:["am","is","are","be"], ans:2,
+   ko:"복수이므로 There ARE two chairs."},
+  {q:"빈칸 채우기!\nA: _____ in the living room?\nB: There is a TV.",
+   choices:["Who's","What's","How's","Where's"], ans:1,
+   ko:"방에 뭐가 있냐고 물을 때 → What's"},
+  {q:"빈칸 채우기!\nA: What's in the bathroom?\nB: There are two _____.",
+   choices:["bed","pot","toothbrushes","picture"], ans:2,
+   ko:"욕실에는 칫솔(toothbrushes)이 있어요."},
+  {q:"빈칸 채우기!\nA: What's in your bedroom?\nB: There _____ many books.",
+   choices:["is","am","are","be"], ans:2,
+   ko:"many books → 복수 → There ARE many books."},
+  {q:"🛏️ Minh의 방 묘사로 맞는 문장은?\n(침대 1개, 그림들이 있음)",
+   choices:["There are two beds.","There is a big bed. There are paintings, too.","There is a guitar.","There is no bed."], ans:1,
+   ko:"There is a big bed. There are paintings, too."},
+  {q:"🏡 한옥 부엌 묘사로 맞는 문장은?\n(큰 솥 2개)",
+   choices:["There is one small pot.","There are many chairs.","There are two big pots.","There is a hairdryer."], ans:2,
+   ko:"There are two big pots. (가마솥)"},
+  {q:"🛁 욕실 묘사로 맞는 것은?\n(칫솔 2개, 헤어드라이어 1개)",
+   choices:["There are two hairdryers.","There is a hairdryer. There are two toothbrushes, too.","There is a toothbrush.","There are two clocks."], ans:1,
+   ko:"There is a hairdryer. There are two toothbrushes, too."},
+  {q:"🛋️ 거실 묘사로 맞는 것은?\n(TV 1대, 시계 2개)",
+   choices:["There is a TV. There are two clocks, too.","There are TVs.","There is a clock. There are two TVs.","There are three chairs."], ans:0,
+   ko:"There is a TV. There are two clocks, too."},
+  {q:"빈칸 채우기!\n'There is a _____ in the bedroom.'\n(침실에 바이올린이 있어요)",
+   choices:["guitar","violin","pot","hairdryer"], ans:1, ko:"violin = 바이올린"},
+  {q:"빈칸 채우기!\n'There are many _____ in the bedroom.'\n(침실에 책이 많아요)",
+   choices:["pots","chairs","books","toothbrushes"], ans:2, ko:"books = 책"},
+  {q:"빈칸 채우기!\n'There is a _____ in the living room.'\n(거실에 창문이 있어요)",
+   choices:["window","toothbrush","pot","hairdryer"], ans:0, ko:"window = 창문"},
+  {q:"빈칸 채우기!\n'There are many _____ in the garden.'\n(정원에 꽃이 많아요)",
+   choices:["chairs","clocks","flowers","toothbrushes"], ans:2, ko:"flowers = 꽃"},
+  {q:"빈칸 채우기!\n'There is a school _____ in the bedroom.'\n(침실에 책가방이 있어요)",
+   choices:["book","table","bag","clock"], ans:2, ko:"school bag = 책가방"},
+];
+
+// ═══════════════════════════════════════
+//  CONSTANTS
+// ═══════════════════════════════════════
+const COLS=7, ROWS=6;
+
+// ═══════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════
+let board, cur, scores, names, over, pendingCol, history, usedQ, locked;
+
+function startGame(){
+  names=[
+    document.getElementById('p1name').value.trim()||'Player 1',
+    document.getElementById('p2name').value.trim()||'Player 2'
+  ];
+  scores=[0,0];
+  document.getElementById('screen-setup').style.display='none';
+  document.getElementById('screen-game').style.display='flex';
+  document.getElementById('disp-p1').textContent=names[0];
+  document.getElementById('disp-p2').textContent=names[1];
+  newBoard();
+}
+
+function newBoard(){
+  board=Array.from({length:ROWS},()=>Array(COLS).fill(null));
+  cur=0; over=false; pendingCol=-1; history=[]; usedQ=new Set(); locked=false;
+  document.getElementById('qcard').classList.remove('show');
+  buildBoard();
+  updateUI();
+}
+
+function buildBoard(){
+  const grid=document.getElementById('board-grid');
+  const arrows=document.getElementById('col-arrows');
+  grid.innerHTML=''; arrows.innerHTML='';
+  grid.style.gridTemplateColumns=`repeat(${COLS},1fr)`;
+  grid.style.gap='7px';
+  arrows.style.gridTemplateColumns=`repeat(${COLS},1fr)`;
+  arrows.style.gap='7px';
+
+  for(let c=0;c<COLS;c++){
+    const btn=document.createElement('button');
+    btn.className='arrow-btn';btn.id='ab'+c;
+    btn.innerHTML='⬇';
+    btn.onclick=()=>colClick(c);
+    arrows.appendChild(btn);
+  }
+  for(let r=0;r<ROWS;r++){
+    for(let c=0;c<COLS;c++){
+      const cell=document.createElement('div');
+      cell.className='cell';cell.id=`c${r}_${c}`;
+      grid.appendChild(cell);
+    }
+  }
+}
+
+function updateUI(){
+  // Player cards
+  document.getElementById('card-p1').classList.toggle('active',cur===0);
+  document.getElementById('card-p2').classList.toggle('active',cur===1);
+  document.getElementById('score-p1').textContent=scores[0];
+  document.getElementById('score-p2').textContent=scores[1];
+  // Turn badge
+  const tb=document.getElementById('turn-badge');
+  tb.className='turn-badge '+(cur===0?'p1':'p2')+'-turn';
+  document.getElementById('turn-name').textContent=names[cur];
+  // Arrow buttons
+  for(let c=0;c<COLS;c++){
+    const btn=document.getElementById('ab'+c);
+    if(btn) btn.disabled=over||pendingCol>=0;
+  }
+}
+
+// ── Column click ──
+function colClick(col){
+  if(over||pendingCol>=0||locked) return;
+  if(board[0][col]!==null) return; // full
+  pendingCol=col;
+  updateUI();
+  showQ();
+}
+
+// ── Question ──
+function showQ(){
+  const avail=QUESTIONS.map((_,i)=>i).filter(i=>!usedQ.has(i));
+  const pool=avail.length?avail:QUESTIONS.map((_,i)=>i);
+  if(!avail.length) usedQ.clear();
+  const idx=pool[Math.floor(Math.random()*pool.length)];
+  usedQ.add(idx);
+
+  const q=QUESTIONS[idx];
+  document.getElementById('qtext').textContent=q.q;
+  const box=document.getElementById('qchoices');
+  box.innerHTML='';
+  document.getElementById('qfb').className='qfb';
+  locked=false;
+
+  const order=[...q.choices.map((c,i)=>({c,i}))].sort(()=>Math.random()-.5);
+  order.forEach(({c,i})=>{
+    const btn=document.createElement('button');
+    btn.className='cbtn';btn.textContent=c;
+    btn.onclick=()=>answerQ(i===q.ans,btn,box,q,c);
+    box.appendChild(btn);
+  });
+
+  document.getElementById('qcard').classList.add('show');
+  speak(q.q.split('\n')[0].replace(/[🛏️🛁🍳🛋️🌸💈🪥🖼️🌿🏠🏡]/gu,'').trim());
+}
+
+function answerQ(correct,btn,box,q,chosen){
+  if(locked) return;
+  locked=true;
+  Array.from(box.children).forEach(b=>b.disabled=true);
+  const fb=document.getElementById('qfb');
+
+  if(correct){
+    btn.classList.add('correct');
+    fb.textContent='✅ 정답! 돌을 놓아요! '+q.ko;
+    fb.className='qfb show ok';
+    speak('Correct! Great job!');
+    setTimeout(()=>{
+      document.getElementById('qcard').classList.remove('show');
+      placeDisc(pendingCol);
+      pendingCol=-1;
+      locked=false;
+    },1300);
+  } else {
+    btn.classList.add('wrong');
+    Array.from(box.children).forEach(b=>{
+      if(b.textContent===q.choices[q.ans]) b.classList.add('correct');
+    });
+    fb.textContent='❌ 아쉬워요! 정답: '+q.choices[q.ans]+' → '+q.ko;
+    fb.className='qfb show bad';
+    speak('Oops! Try again!');
+    setTimeout(()=>{
+      document.getElementById('qcard').classList.remove('show');
+      pendingCol=-1;
+      locked=false;
+      cur=1-cur; // turn passes
+      updateUI();
+    },2200);
+  }
+}
+
+// ── Place disc ──
+function placeDisc(col){
+  let row=-1;
+  for(let r=ROWS-1;r>=0;r--){
+    if(board[r][col]===null){row=r;break;}
+  }
+  if(row<0) return;
+
+  board[row][col]=cur;
+  history.push({row,col,player:cur});
+
+  const color=cur===0?'red':'yellow';
+  const cell=document.getElementById(`c${row}_${col}`);
+  cell.classList.add(color,'drop');
+  setTimeout(()=>cell.classList.remove('drop'),320);
+
+  // Score popup
+  const rect=cell.getBoundingClientRect();
+  const pop=document.createElement('div');
+  pop.className='score-pop';pop.textContent='+1';
+  pop.style.cssText=`left:${rect.left+rect.width/2-16}px;top:${rect.top+window.scrollY}px;`;
+  document.body.appendChild(pop);
+  setTimeout(()=>pop.remove(),900);
+
+  // Check win
+  const winCells=checkWin(row,col,cur);
+  if(winCells){
+    winCells.forEach(([r,c])=>document.getElementById(`c${r}_${c}`).classList.add('win'));
+    scores[cur]++;
+    over=true;
+    setTimeout(()=>showResult(cur,false),500);
+    updateUI();
+    return;
+  }
+
+  // Check draw
+  if(board[0].every(v=>v!==null)){
+    over=true;
+    setTimeout(()=>showResult(-1,true),400);
+    updateUI();
+    return;
+  }
+
+  cur=1-cur;
+  updateUI();
+  speak(names[cur]+'의 차례!');
+}
+
+// ── Undo ──
+function undoMove(){
+  if(!history.length||over||pendingCol>=0) return;
+  const last=history.pop();
+  board[last.row][last.col]=null;
+  const cell=document.getElementById(`c${last.row}_${last.col}`);
+  cell.classList.remove('red','yellow','win','drop');
+  cur=last.player;
+  updateUI();
+}
+
+// ── Win check ──
+function checkWin(r,c,p){
+  const dirs=[[0,1],[1,0],[1,1],[1,-1]];
+  for(const [dr,dc] of dirs){
+    let cells=[[r,c]];
+    for(let i=1;i<4;i++){
+      const nr=r+dr*i,nc=c+dc*i;
+      if(nr<0||nr>=ROWS||nc<0||nc>=COLS||board[nr][nc]!==p) break;
+      cells.push([nr,nc]);
+    }
+    for(let i=1;i<4;i++){
+      const nr=r-dr*i,nc=c-dc*i;
+      if(nr<0||nr>=ROWS||nc<0||nc>=COLS||board[nr][nc]!==p) break;
+      cells.push([nr,nc]);
+    }
+    if(cells.length>=4) return cells;
+  }
+  return null;
+}
+
+// ── Result ──
+function showResult(player,draw){
+  const ov=document.getElementById('result-overlay');
+  if(draw){
+    document.getElementById('res-emoji').textContent='🤝';
+    document.getElementById('res-title').textContent='Draw! 비겼어요!';
+    document.getElementById('res-sub').textContent='둘 다 훌륭해요!';
+    speak("It's a draw! Great game!");
+  } else {
+    const c=player===0?'🔴':'🟡';
+    document.getElementById('res-emoji').textContent='🏆';
+    document.getElementById('res-title').textContent=`${names[player]} ${c} 승리!`;
+    document.getElementById('res-sub').textContent='Connect 4 달성! 대단해요!';
+    speak(`${names[player]} wins! Congratulations!`);
+  }
+  document.getElementById('res-score').textContent=`${names[0]} ${scores[0]} : ${scores[1]} ${names[1]}`;
+  ov.classList.add('show');
+}
+
+function closeResult(){
+  document.getElementById('result-overlay').classList.remove('show');
+}
+
+function resetAll(){
+  closeResult();
+  document.getElementById('screen-game').style.display='none';
+  document.getElementById('screen-setup').style.display='flex';
+}
+
+// ── TTS ──
+let voices=[];
+if(window.speechSynthesis){
+  window.speechSynthesis.onvoiceschanged=()=>{voices=window.speechSynthesis.getVoices();};
+  voices=window.speechSynthesis.getVoices();
+}
+function speak(t){
+  if(!window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(t);
+  u.lang='en-US';u.rate=0.85;u.pitch=1.1;
+  const v=voices.find(v=>/en[-_]US/i.test(v.lang))||voices.find(v=>/^en/i.test(v.lang));
+  if(v)u.voice=v;
+  window.speechSynthesis.speak(u);
+}
+</script>
+</body>
+</html>

@@ -475,6 +475,7 @@ function buildBoard(){
 }
 
 function updateUI(){
+  if(!names) return;
   // Player cards
   document.getElementById('card-p1').classList.toggle('active',cur===0);
   document.getElementById('card-p2').classList.toggle('active',cur===1);
@@ -487,13 +488,13 @@ function updateUI(){
   // Arrow buttons
   for(let c=0;c<COLS;c++){
     const btn=document.getElementById('ab'+c);
-    if(btn) btn.disabled=over||pendingCol>=0;
+    if(btn) btn.disabled=over||(pendingCol>=0)||locked;
   }
 }
 
 // ── Column click ──
 function colClick(col){
-  if(over||pendingCol>=0||locked) return;
+  if(!names||over||pendingCol>=0||locked) return;
   if(board[0][col]!==null) return; // full
   pendingCol=col;
   updateUI();
